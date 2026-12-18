@@ -11,17 +11,22 @@ import {
   AlertCircle, 
   CheckCircle2,
   Sparkles,
-  Wand2,
   RotateCcw,
   Check,
-  Lightbulb
+  Lightbulb,
+  RefreshCw,
+  Send,
+  Bot,
+  SlidersHorizontal
 } from 'lucide-react';
-import { Task, TaskStatus, AppSettings } from '@/types';
+import { Task, TaskStatus, AppSettings, AiProvider } from '@/types';
 import { getHariFromDate, getCurrentDateString, getCurrentTimeString } from '@/lib/dateUtils';
 import { 
   getAiActivitySuggestions, 
   QUICK_ACTIVITY_CHIPS, 
-  AiSuggestionResult 
+  AI_PROVIDER_CATALOG,
+  AiSuggestionResult,
+  AiSuggestResponse
 } from '@/lib/activityAi';
 
 interface TaskFormModalProps {
@@ -56,11 +61,15 @@ export default function TaskFormModal({
 
   // AI Assistant States
   const [isGeneratingAi, setIsGeneratingAi] = useState(false);
-  const [aiSuggestions, setAiSuggestions] = useState<AiSuggestionResult | null>(null);
+  const [aiResponse, setAiResponse] = useState<AiSuggestResponse | null>(null);
   const [showAiDrawer, setShowAiDrawer] = useState(false);
+  const [aiInstruction, setAiInstruction] = useState('');
+  const [selectedProvider, setSelectedProvider] = useState<AiProvider>('auto');
   const [originalUserText, setOriginalUserText] = useState<string | null>(null);
   const [appliedSuggestionIdx, setAppliedSuggestionIdx] = useState<number | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  const aiSuggestions: AiSuggestionResult | null = aiResponse?.suggestions || null;
 
   useEffect(() => {
     if (initialTask) {
@@ -100,19 +109,38 @@ export default function TaskFormModal({
       setCatatan('');
     }
     setErrorMsg('');
-    setAiSuggestions(null);
+    setAiResponse(null);
     setShowAiDrawer(false);
+    setAiInstruction('');
+    setSelectedProvider(settings?.ai?.provider || 'auto');
     setOriginalUserText(null);
     setAppliedSuggestionIdx(null);
   }, [initialTask, isOpen, settings]);
 
-  const handleGenerateAi = async (overridePrompt?: string) => {
-    const promptToUse = overridePrompt !== undefined ? overridePrompt : tugas;
+  const handleGenerateAi = async (
+    options: { mode?: 'generate' | 'regenerate'; customInstruction?: string; providerOverride?: AiProvider } = {}
+  ) => {
+    const mode = options.mode || 'generate';
+    const instr = options.customInstruction !== undefined ? options.customInstruction : aiInstruction;
+    const provider = options.providerOverride || selectedProvider;
+
     try {
       setIsGeneratingAi(true);
       setShowAiDrawer(true);
-      const suggestions = await getAiActivitySuggestions(promptToUse);
-      setAiSuggestions(suggestions);
+      const response = await getAiActivitySuggestions({
+        text: tugas,
+        context: {
+          tempat,
+          user,
+          kendala,
+          tindakan
+        },
+        instruction: instr,
+        mode,
+        previousSuggestions: mode === 'regenerate' && aiSuggestions ? aiSuggestions : undefined,
+        overrideProvider: provider
+      });
+      setAiResponse(response);
     } catch (err) {
       console.error('AI Generation Error:', err);
     } finally {
@@ -201,9 +229,9 @@ export default function TaskFormModal({
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50 shrink-0">
           <div>
             <h2 className="text-lg font-bold text-slate-900">
               {initialTask ? 'Edit Tugas PKL' : 'Tambah Tugas Baru'}
@@ -221,7 +249,7 @@ export default function TaskFormModal({
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto flex-1">
           {errorMsg && (
             <div className="p-3 bg-red-50 text-red-700 text-xs rounded-lg flex items-center gap-2 border border-red-200">
               <AlertCircle className="w-4 h-4 shrink-0" />
@@ -346,13 +374,13 @@ export default function TaskFormModal({
 
                 <button
                   type="button"
-                  onClick={() => handleGenerateAi()}
+                  onClick={() => handleGenerateAi({ mode: 'generate' })}
                   disabled={isGeneratingAi}
-                  className="flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 rounded-lg transition-all cursor-pointer shadow-2xs hover:shadow-xs disabled:opacity-50"
-                  title="Biarkan AI membantu menyusun kata-kata resmi dan menjelaskan kegiatan Anda"
+                  className="flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold text-violet-700 bg-violet-50 hover:bg-violet-100 border border-violet-300 rounded-lg transition-all cursor-pointer shadow-2xs hover:shadow-xs disabled:opacity-50"
+                  title="AI akan merangkai kalimat baru yang menjelaskan kegiatan Anda sesuai konteks"
                 >
-                  <Sparkles className={`w-3.5 h-3.5 text-emerald-600 ${isGeneratingAi ? 'animate-spin' : 'animate-pulse'}`} />
-                  <span>{isGeneratingAi ? 'Menyusun kata...' : 'Bantu Susun Kata (AI)'}</span>
+                  <Sparkles className={`w-3.5 h-3.5 text-violet-600 ${isGeneratingAi ? 'animate-spin' : 'animate-pulse'}`} />
+                  <span>{isGeneratingAi ? 'AI sedang berpikir...' : 'Bantu Susun Kata (AI)'}</span>
                 </button>
               </div>
             </div>
@@ -362,70 +390,180 @@ export default function TaskFormModal({
               rows={3}
               value={tugas}
               onChange={(e) => setTugas(e.target.value)}
-              placeholder="Jelaskan pekerjaan atau kegiatan yang Anda lakukan hari ini..."
+              placeholder="Ketik singkat saja (misal: benerin wifi ruang keuangan buat bu sinta, atau install sap)..."
               required
               className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-hidden leading-relaxed"
             />
 
-            {/* Quick Inspiration Chips from Official PKL Activities (Image 5) */}
+            {/* Quick Inspiration Chips */}
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 pt-0.5 text-[11px] text-slate-500 no-scrollbar">
               <span className="shrink-0 text-[10px] font-semibold text-slate-400 flex items-center gap-0.5">
                 <Lightbulb className="w-3 h-3 text-amber-500" />
-                Contoh:
+                Inspirasi:
               </span>
               {QUICK_ACTIVITY_CHIPS.map((chip) => (
                 <button
                   key={chip.label}
                   type="button"
                   onClick={() => handleUseChip(chip.text)}
-                  className="shrink-0 px-2 py-0.5 rounded-md bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-200 border border-transparent transition-all cursor-pointer text-[10px] text-slate-600 font-medium"
-                  title={chip.text}
+                  className="shrink-0 px-2 py-0.5 rounded-md bg-slate-100 hover:bg-violet-50 hover:text-violet-700 hover:border-violet-200 border border-transparent transition-all cursor-pointer text-[10px] text-slate-600 font-medium"
+                  title={`Isi draf "${chip.text}" lalu klik Bantu Susun Kata (AI)`}
                 >
                   + {chip.label}
                 </button>
               ))}
             </div>
 
-            {/* AI Suggestion Box / Drawer */}
+            {/* Generative AI Assistant Drawer */}
             {showAiDrawer && (
-              <div className="mt-2 p-3 bg-gradient-to-br from-emerald-50/90 to-teal-50/70 border border-emerald-200 rounded-xl space-y-2.5 animate-in fade-in zoom-in-95 duration-150">
-                <div className="flex items-center justify-between border-b border-emerald-100 pb-1.5">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-900">
-                    <Wand2 className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>Rekomendasi AI Sesuai Standar Laporan PKL:</span>
+              <div className="mt-2 p-3.5 bg-gradient-to-br from-violet-50/90 via-indigo-50/70 to-emerald-50/60 border border-violet-200 rounded-xl space-y-3 animate-in fade-in zoom-in-95 duration-150">
+                {/* Drawer Header + Provider Switcher */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-violet-200/70 pb-2">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-violet-950">
+                    <Bot className="w-4 h-4 text-violet-600" />
+                    <span>Asisten AI Generatif</span>
+                    {aiResponse && !isGeneratingAi && (
+                      <span
+                        className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                          aiResponse.isCloudAi
+                            ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                            : 'bg-amber-100 text-amber-800 border border-amber-200'
+                        }`}
+                      >
+                        {aiResponse.isCloudAi
+                          ? `${aiResponse.providerLabel} • ${aiResponse.modelUsed}`
+                          : aiResponse.providerLabel}
+                      </span>
+                    )}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowAiDrawer(false)}
-                    className="text-[11px] text-slate-400 hover:text-slate-600 p-0.5 cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
+
+                  <div className="flex items-center gap-1.5">
+                    <select
+                      value={selectedProvider}
+                      onChange={(e) => {
+                        const next = e.target.value as AiProvider;
+                        setSelectedProvider(next);
+                        handleGenerateAi({ mode: 'generate', providerOverride: next });
+                      }}
+                      title="Pilih mesin AI yang digunakan"
+                      className="text-[10px] font-semibold px-2 py-1 rounded-md border border-violet-200 bg-white text-slate-700 focus:outline-hidden cursor-pointer"
+                    >
+                      {AI_PROVIDER_CATALOG.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+
+                    <button
+                      type="button"
+                      onClick={() => handleGenerateAi({ mode: 'regenerate' })}
+                      disabled={isGeneratingAi}
+                      className="flex items-center gap-1 px-2 py-1 text-[10px] font-bold text-violet-700 bg-white hover:bg-violet-100 border border-violet-200 rounded-md transition-colors cursor-pointer disabled:opacity-50"
+                      title="Generate ulang variasi kalimat baru yang berbeda"
+                    >
+                      <RefreshCw className={`w-3 h-3 ${isGeneratingAi ? 'animate-spin' : ''}`} />
+                      <span>Buat Ulang</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowAiDrawer(false)}
+                      className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
 
-                <p className="text-[10px] text-emerald-800 leading-tight">
-                  Pilih salah satu saran di bawah untuk langsung dimasukkan ke kolom. Anda tetap bisa bebas mengedit kalimat dan katanya:
-                </p>
+                {/* ChatGPT-style Custom Instruction Bar */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      value={aiInstruction}
+                      onChange={(e) => setAiInstruction(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleGenerateAi({ mode: 'generate' });
+                        }
+                      }}
+                      placeholder="Instruksi tambahan ke AI (opsional): mis. 'buat lebih detail', 'tambahkan sudah normal', 'bahasa korporat'..."
+                      className="flex-1 text-[11px] px-2.5 py-1.5 bg-white border border-violet-200 rounded-lg focus:ring-2 focus:ring-violet-400 focus:outline-hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleGenerateAi({ mode: 'generate' })}
+                      disabled={isGeneratingAi}
+                      className="flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-bold bg-violet-600 hover:bg-violet-700 text-white rounded-lg transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+                    >
+                      <Send className="w-3 h-3" />
+                      <span>Kirim</span>
+                    </button>
+                  </div>
+
+                  {/* Quick Tone / Style Pills */}
+                  <div className="flex flex-wrap items-center gap-1">
+                    <span className="text-[10px] text-violet-700 font-medium flex items-center gap-0.5 mr-0.5">
+                      <SlidersHorizontal className="w-2.5 h-2.5" /> Gaya:
+                    </span>
+                    {[
+                      { label: 'Lebih Detail', instr: 'Jelaskan langkah kerja, pengecekan, dan tujuannya lebih detail' },
+                      { label: 'Lebih Singkat', instr: 'Buat satu kalimat ringkas, padat, namun tetap baku dan jelas' },
+                      { label: 'Fokus Troubleshooting', instr: 'Fokus pada analisa kendala, penanganan teknis, dan hasil pengujian normal' },
+                      { label: 'Gaya Korporat', instr: 'Gunakan bahasa formal profesional standar laporan manajemen IT' }
+                    ].map((pill) => (
+                      <button
+                        key={pill.label}
+                        type="button"
+                        disabled={isGeneratingAi}
+                        onClick={() => {
+                          setAiInstruction(pill.instr);
+                          handleGenerateAi({ mode: 'generate', customInstruction: pill.instr });
+                        }}
+                        className="text-[10px] px-2 py-0.5 rounded-full bg-white/80 hover:bg-violet-600 hover:text-white text-violet-800 border border-violet-200 transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        {pill.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Warning if fell back to offline mode */}
+                {aiResponse && !aiResponse.isCloudAi && !isGeneratingAi && (
+                  <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-[11px] text-amber-900 space-y-1">
+                    <p className="font-semibold flex items-center gap-1">
+                      <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                      <span>Cloud AI belum aktif ({aiResponse.needsApiKey ? 'Belum ada API Key' : 'Koneksi gagal'}) — memakai Mode Lokal</span>
+                    </p>
+                    <p className="text-[10px] text-amber-800 leading-snug">
+                      Untuk hasil generate secerdas ChatGPT/Gemini sungguhan, masukkan API Key (OpenAI, Gemini, atau Groq gratis) di menu <strong>Pengaturan &rarr; AI Asisten (LLM)</strong>.
+                      {aiResponse.errorDetail ? ` (${aiResponse.errorDetail.slice(0, 120)})` : ''}
+                    </p>
+                  </div>
+                )}
 
                 {isGeneratingAi ? (
-                  <div className="py-4 text-center text-xs text-emerald-700 flex items-center justify-center gap-2">
-                    <Sparkles className="w-4 h-4 animate-spin text-emerald-600" />
-                    <span>AI sedang merangkai kata dan penjelasan operasional...</span>
+                  <div className="py-5 text-center text-xs text-violet-800 flex flex-col items-center justify-center gap-2">
+                    <Sparkles className="w-5 h-5 animate-spin text-violet-600" />
+                    <span>AI sedang menganalisis konteks dan menyusun 4 variasi kalimat baru...</span>
                   </div>
                 ) : aiSuggestions ? (
                   <div className="space-y-2 text-xs">
-                    {/* Option 1: Deskriptif Formal */}
-                    <div className="bg-white p-2.5 rounded-lg border border-emerald-200/80 shadow-2xs hover:border-emerald-400 transition-all">
+                    {/* Option 1: Standar Laporan (Formal) */}
+                    <div className={`bg-white p-2.5 rounded-lg border shadow-2xs transition-all ${appliedSuggestionIdx === 1 ? 'border-emerald-500 ring-1 ring-emerald-400' : 'border-violet-200/80 hover:border-violet-400'}`}>
                       <div className="flex items-center justify-between mb-1">
-                        <span className="text-[10px] font-bold text-emerald-800 uppercase tracking-wide">
-                          Pilihan 1: Formal &amp; Menjelaskan Tujuan
+                        <span className="text-[10px] font-bold text-violet-800 uppercase tracking-wide">
+                          Pilihan 1: Standar Laporan (Formal &amp; Jelas)
                         </span>
                         <button
                           type="button"
                           onClick={() => handleApplySuggestion(aiSuggestions.formal, 1)}
-                          className="px-2 py-0.5 text-[10px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded cursor-pointer transition-colors"
+                          className="px-2.5 py-0.5 text-[10px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded cursor-pointer transition-colors flex items-center gap-1"
                         >
-                          Gunakan Saran Ini
+                          {appliedSuggestionIdx === 1 && <Check className="w-3 h-3" />}
+                          <span>{appliedSuggestionIdx === 1 ? 'Dipakai' : 'Gunakan'}</span>
                         </button>
                       </div>
                       <p className="text-slate-800 text-[11px] leading-relaxed">
@@ -433,18 +571,39 @@ export default function TaskFormModal({
                       </p>
                     </div>
 
-                    {/* Option 2: Format Poin Terstruktur */}
-                    <div className="bg-white p-2.5 rounded-lg border border-emerald-200/80 shadow-2xs hover:border-emerald-400 transition-all">
+                    {/* Option 2: Detail Teknis & Hasil */}
+                    <div className={`bg-white p-2.5 rounded-lg border shadow-2xs transition-all ${appliedSuggestionIdx === 2 ? 'border-emerald-500 ring-1 ring-emerald-400' : 'border-violet-200/80 hover:border-violet-400'}`}>
                       <div className="flex items-center justify-between mb-1">
-                        <span className="text-[10px] font-bold text-emerald-800 uppercase tracking-wide">
-                          Pilihan 2: Format Poin Rinci (Bullet Points)
+                        <span className="text-[10px] font-bold text-indigo-800 uppercase tracking-wide">
+                          Pilihan 2: Detail Teknis &amp; Hasil
                         </span>
                         <button
                           type="button"
-                          onClick={() => handleApplySuggestion(aiSuggestions.bulletPoints, 2)}
-                          className="px-2 py-0.5 text-[10px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded cursor-pointer transition-colors"
+                          onClick={() => handleApplySuggestion(aiSuggestions.detailed, 2)}
+                          className="px-2.5 py-0.5 text-[10px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded cursor-pointer transition-colors flex items-center gap-1"
                         >
-                          Gunakan Saran Ini
+                          {appliedSuggestionIdx === 2 && <Check className="w-3 h-3" />}
+                          <span>{appliedSuggestionIdx === 2 ? 'Dipakai' : 'Gunakan'}</span>
+                        </button>
+                      </div>
+                      <p className="text-slate-800 text-[11px] leading-relaxed">
+                        {aiSuggestions.detailed}
+                      </p>
+                    </div>
+
+                    {/* Option 3: Format Poin Terstruktur */}
+                    <div className={`bg-white p-2.5 rounded-lg border shadow-2xs transition-all ${appliedSuggestionIdx === 3 ? 'border-emerald-500 ring-1 ring-emerald-400' : 'border-violet-200/80 hover:border-violet-400'}`}>
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-[10px] font-bold text-teal-800 uppercase tracking-wide">
+                          Pilihan 3: Format Poin Rinci (Bullet Points)
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleApplySuggestion(aiSuggestions.bulletPoints, 3)}
+                          className="px-2.5 py-0.5 text-[10px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded cursor-pointer transition-colors flex items-center gap-1"
+                        >
+                          {appliedSuggestionIdx === 3 && <Check className="w-3 h-3" />}
+                          <span>{appliedSuggestionIdx === 3 ? 'Dipakai' : 'Gunakan'}</span>
                         </button>
                       </div>
                       <p className="text-slate-800 text-[11px] leading-relaxed whitespace-pre-line font-normal">
@@ -452,22 +611,23 @@ export default function TaskFormModal({
                       </p>
                     </div>
 
-                    {/* Option 3: Ringkas Operasional */}
-                    <div className="bg-white p-2.5 rounded-lg border border-emerald-200/80 shadow-2xs hover:border-emerald-400 transition-all">
+                    {/* Option 4: Ringkas & Padat */}
+                    <div className={`bg-white p-2.5 rounded-lg border shadow-2xs transition-all ${appliedSuggestionIdx === 4 ? 'border-emerald-500 ring-1 ring-emerald-400' : 'border-violet-200/80 hover:border-violet-400'}`}>
                       <div className="flex items-center justify-between mb-1">
-                        <span className="text-[10px] font-bold text-emerald-800 uppercase tracking-wide">
-                          Pilihan 3: Ringkas &amp; Fokus Teknis
+                        <span className="text-[10px] font-bold text-slate-700 uppercase tracking-wide">
+                          Pilihan 4: Ringkas &amp; Padat
                         </span>
                         <button
                           type="button"
-                          onClick={() => handleApplySuggestion(aiSuggestions.operational, 3)}
-                          className="px-2 py-0.5 text-[10px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded cursor-pointer transition-colors"
+                          onClick={() => handleApplySuggestion(aiSuggestions.concise, 4)}
+                          className="px-2.5 py-0.5 text-[10px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded cursor-pointer transition-colors flex items-center gap-1"
                         >
-                          Gunakan Saran Ini
+                          {appliedSuggestionIdx === 4 && <Check className="w-3 h-3" />}
+                          <span>{appliedSuggestionIdx === 4 ? 'Dipakai' : 'Gunakan'}</span>
                         </button>
                       </div>
                       <p className="text-slate-800 text-[11px] leading-relaxed">
-                        {aiSuggestions.operational}
+                        {aiSuggestions.concise}
                       </p>
                     </div>
                   </div>

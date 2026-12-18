@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -72,6 +72,7 @@ export default function BentoDashboard({
   const [attendanceList, setAttendanceList] = useState<AttendanceRecord[]>([]);
   const [todayAttendance, setTodayAttendance] = useState<AttendanceRecord | null>(null);
   const [isAttendanceLoaded, setIsAttendanceLoaded] = useState(false);
+  const [isWorkday, setIsWorkday] = useState(false);
 
   // SmartPKL & Absen Pulang states
   const [isSmartPKLModalOpen, setIsSmartPKLModalOpen] = useState(false);
@@ -84,6 +85,7 @@ export default function BentoDashboard({
   const [hasPlayedAfternoonAlarm, setHasPlayedAfternoonAlarm] = useState(false);
   const [isMorningAlarmDismissed, setIsMorningAlarmDismissed] = useState(false);
   const [isAfternoonAlarmDismissed, setIsAfternoonAlarmDismissed] = useState(false);
+  const alarmDateRef = useRef('');
 
   // Initialize live clock
   useEffect(() => {
@@ -103,6 +105,18 @@ export default function BentoDashboard({
       const dStr = `${year}-${month}-${day}`;
       setCurrentDateStr(dStr);
       setDayNumber(day);
+
+      if (alarmDateRef.current && alarmDateRef.current !== dStr) {
+        setHasPlayedMorningAlarm(false);
+        setHasPlayedAfternoonAlarm(false);
+        setIsMorningAlarmDismissed(false);
+        setIsAfternoonAlarmDismissed(false);
+        alarmManager.stopAllAlarms();
+      }
+      alarmDateRef.current = dStr;
+
+      const dayOfWeek = now.getDay();
+      setIsWorkday(dayOfWeek >= 1 && dayOfWeek <= 5);
 
       const fullHari = getHariFromDate(dStr);
       // Short 3-letter day uppercase (e.g. 'SEL', 'RAB', 'KAM') for Zen Dots
@@ -194,6 +208,7 @@ export default function BentoDashboard({
   const currentHour = parseInt(hours, 10);
   const currentMinute = parseInt(minutes, 10);
   const currentTimeInMinutes = (isNaN(currentHour) ? 0 : currentHour) * 60 + (isNaN(currentMinute) ? 0 : currentMinute);
+  const isMorningClockInTime = currentTimeInMinutes <= 480;
 
   // Alarm Pagi: HANYA aktif pada rentang 07:30 WIB s/d 08:00 WIB (450 - 480 menit).
   // Di atas jam 08:00 WIB, alarm pagi TIDAK AKAN PERNAH berbunyi!
@@ -217,8 +232,8 @@ export default function BentoDashboard({
 
   // Status Alarm Aktif:
   // WAJIB membaca data dulu (isAttendanceLoaded === true) dan HANYA berbunyi jika belum absen!
-  const isMorningAlarmActive = isAttendanceLoaded && isMorningAlarmTime && !hasCheckedIn;
-  const isAfternoonAlarmActive = isAttendanceLoaded && isAfternoonAlarmTime && !hasCheckedOut;
+  const isMorningAlarmActive = isWorkday && isAttendanceLoaded && isMorningAlarmTime && !hasCheckedIn;
+  const isAfternoonAlarmActive = isWorkday && isAttendanceLoaded && isAfternoonAlarmTime && !hasCheckedOut;
 
   // Auto trigger alarm sound & notification
   useEffect(() => {
@@ -230,6 +245,9 @@ export default function BentoDashboard({
       );
       setHasPlayedMorningAlarm(true);
     }
+    if (!isMorningAlarmActive) {
+      alarmManager.stopAlarm('morning');
+    }
   }, [isMorningAlarmActive, hasPlayedMorningAlarm, isAlarmMuted, isMorningAlarmDismissed]);
 
   useEffect(() => {
@@ -240,6 +258,9 @@ export default function BentoDashboard({
         'Jam kerja PKL hari ini telah selesai (16:00 WIB). Waktunya absen pulang!'
       );
       setHasPlayedAfternoonAlarm(true);
+    }
+    if (!isAfternoonAlarmActive) {
+      alarmManager.stopAlarm('afternoon');
     }
   }, [isAfternoonAlarmActive, hasPlayedAfternoonAlarm, isAlarmMuted, isAfternoonAlarmDismissed]);
 
@@ -307,7 +328,11 @@ export default function BentoDashboard({
               onClick={() => {
                 const nextMuted = !isAlarmMuted;
                 setIsAlarmMuted(nextMuted);
-                if (!nextMuted) alarmManager.playAlarm('morning');
+                if (nextMuted) {
+                  alarmManager.stopAlarm('morning');
+                } else {
+                  alarmManager.playAlarm('morning');
+                }
               }}
               className="px-2.5 py-1 sm:px-3 sm:py-2 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-semibold bg-white/80 hover:bg-white text-slate-700 border border-slate-200/80 transition-colors flex items-center gap-1 sm:gap-1.5 cursor-pointer shadow-xs"
               title={isAlarmMuted ? 'Bunyikan Alarm' : 'Matikan Suara Alarm'}
@@ -362,7 +387,11 @@ export default function BentoDashboard({
               onClick={() => {
                 const nextMuted = !isAlarmMuted;
                 setIsAlarmMuted(nextMuted);
-                if (!nextMuted) alarmManager.playAlarm('afternoon');
+                if (nextMuted) {
+                  alarmManager.stopAlarm('afternoon');
+                } else {
+                  alarmManager.playAlarm('afternoon');
+                }
               }}
               className="px-2.5 py-1 sm:px-3 sm:py-2 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-semibold bg-white/80 hover:bg-white text-slate-700 border border-slate-200/80 transition-colors flex items-center gap-1 sm:gap-1.5 cursor-pointer shadow-xs"
               title={isAlarmMuted ? 'Bunyikan Alarm' : 'Matikan Suara Alarm'}
@@ -635,17 +664,24 @@ export default function BentoDashboard({
                 </span>
               ) : !isAfterWork ? (
                 !hasCheckedIn ? (
-                  <button
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      setIsSmartPKLModalOpen(true);
-                    }}
-                    className="inline-flex items-center gap-1 bg-[#ffd231] hover:bg-[#ffc814] active:scale-95 text-black font-black text-[10px] px-2.5 py-1 rounded-full shadow-xs animate-pulse cursor-pointer"
-                  >
-                    <AlertCircle size={11} strokeWidth={3} />
-                    <span>Clock In</span>
-                  </button>
+                  isMorningClockInTime ? (
+                    <button
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setIsSmartPKLModalOpen(true);
+                      }}
+                      className="inline-flex items-center gap-1 bg-[#ffd231] hover:bg-[#ffc814] active:scale-95 text-black font-black text-[10px] px-2.5 py-1 rounded-full shadow-xs animate-pulse cursor-pointer"
+                    >
+                      <AlertCircle size={11} strokeWidth={3} />
+                      <span>Clock In</span>
+                    </button>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 bg-slate-800/20 text-white font-extrabold text-[10px] px-2.5 py-1 rounded-full shadow-xs">
+                      <AlertCircle size={11} strokeWidth={3} />
+                      <span>Batas 08:00 WIB</span>
+                    </span>
+                  )
                 ) : (
                   <span className="inline-flex items-center gap-1 bg-[#ffd231] text-black font-extrabold text-[10px] px-2.5 py-1 rounded-full shadow-xs">
                     <CheckCircle2 size={11} strokeWidth={2.5} />
@@ -712,7 +748,7 @@ export default function BentoDashboard({
             onClick={() => {
               if (isAfterWork) {
                 handleOpenClockOut();
-              } else {
+              } else if (isMorningClockInTime) {
                 setIsSmartPKLModalOpen(true);
               }
             }}
@@ -723,6 +759,8 @@ export default function BentoDashboard({
                   : 'bg-gradient-to-br from-[#ea580c] to-[#c2410c]'
                 : hasCheckedIn
                 ? 'bg-gradient-to-br from-[#059669] to-[#047857]'
+                : !isMorningClockInTime
+                ? 'bg-gradient-to-br from-[#64748b] to-[#475569]'
                 : 'bg-gradient-to-br from-[#6366f1] to-[#4f46e5]'
             }`}
           >
@@ -737,7 +775,9 @@ export default function BentoDashboard({
                     : 'Selfie Pulang'
                   : hasCheckedIn
                   ? `Hadir (${todayAttendance?.jamMasuk || '07:44'})`
-                  : 'Foto Selfie'}
+                  : isMorningClockInTime
+                  ? 'Foto Selfie'
+                  : 'Batas Clock In 08:00'}
               </p>
             </div>
             <div className="relative z-10">
@@ -759,10 +799,15 @@ export default function BentoDashboard({
                     <CheckCircle2 size={10} strokeWidth={2.5} />
                     <span>Sudah Clock In</span>
                   </>
-                ) : (
+                ) : isMorningClockInTime ? (
                   <>
                     <Camera size={10} strokeWidth={2.5} />
                     <span className="font-black animate-pulse">Clock In</span>
+                  </>
+                ) : (
+                  <>
+                    <AlertCircle size={10} strokeWidth={2.5} />
+                    <span>Lewat 08:00</span>
                   </>
                 )}
               </span>
@@ -1007,22 +1052,33 @@ export default function BentoDashboard({
                     </div>
                   ) : !isAfterWork ? (
                     !hasCheckedIn ? (
-                      <div className="relative inline-flex items-center">
-                        <span className="absolute -inset-1 rounded-full bg-rose-500/35 blur-sm animate-pulse" />
+                      isMorningClockInTime ? (
+                        <div className="relative inline-flex items-center">
+                          <span className="absolute -inset-1 rounded-full bg-rose-500/35 blur-sm animate-pulse" />
+                          <TactileButton
+                            size="md"
+                            variant="rose"
+                            className="relative ring-4 ring-rose-400/40 shadow-rose-500/30 animate-pulse hover:animate-none cursor-pointer"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setIsSmartPKLModalOpen(true);
+                            }}
+                          >
+                            <AlertCircle size={15} strokeWidth={2.5} className="animate-bounce" />
+                            <span>Kamu Belum Absen! (Absen Sekarang)</span>
+                          </TactileButton>
+                        </div>
+                      ) : (
                         <TactileButton
                           size="md"
-                          variant="rose"
-                          className="relative ring-4 ring-rose-400/40 shadow-rose-500/30 animate-pulse hover:animate-none cursor-pointer"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            setIsSmartPKLModalOpen(true);
-                          }}
+                          variant="dark"
+                          className="cursor-default opacity-80"
                         >
-                          <AlertCircle size={15} strokeWidth={2.5} className="animate-bounce" />
-                          <span>Kamu Belum Absen! (Absen Sekarang)</span>
+                          <AlertCircle size={15} strokeWidth={2.5} />
+                          <span>Batas Clock In telah lewat (08:00 WIB)</span>
                         </TactileButton>
-                      </div>
+                      )
                     ) : (
                       <TactileButton
                         size="md"

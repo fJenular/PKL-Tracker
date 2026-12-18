@@ -29,6 +29,18 @@ function buildCookieString(cookies: Record<string, string>): string {
     .join('; ');
 }
 
+function getJakartaTimeMinutes(): number {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Jakarta',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date());
+  const hour = Number(parts.find((part) => part.type === 'hour')?.value || 0);
+  const minute = Number(parts.find((part) => part.type === 'minute')?.value || 0);
+  return hour * 60 + minute;
+}
+
 /**
  * POST /api/smartpkl
  * Body: { action: 'login' | 'absen' | 'pulang' }
@@ -94,6 +106,18 @@ export async function POST(request: Request) {
 
     // ─── VALIDASI: Cegah duplikasi absen pagi ────────────────────────
     if (action === 'absen') {
+      const currentTimeInMinutes = getJakartaTimeMinutes();
+      if (currentTimeInMinutes > 480) {
+        return NextResponse.json(
+          {
+            success: false,
+            outsideClockInWindow: true,
+            message: 'Batas clock-in pagi sudah berakhir pada pukul 08:00 WIB.',
+          },
+          { status: 400 }
+        );
+      }
+
       try {
         const { getAttendance } = await import('@/lib/storage');
         const records = getAttendance();

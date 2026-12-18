@@ -15,6 +15,11 @@ export async function GET() {
         ...settings.smartpkl,
         password: settings.smartpkl?.password ? '••••••••' : '',
         hasPassword: !!(settings.smartpkl?.password)
+      },
+      ai: {
+        ...settings.ai,
+        apiKey: settings.ai?.apiKey ? '••••••••••••••••' : '',
+        hasApiKey: !!(settings.ai?.apiKey)
       }
     };
     return NextResponse.json({ success: true, data: safeSettings });
@@ -69,13 +74,28 @@ export async function POST(request: Request) {
       smartpklConfig.isConfigured = !!(smartpklConfig.username && smartpklConfig.password);
     }
 
+    // Handle AI settings
+    let aiConfig = { ...(currentSettings.ai || { provider: 'auto' as const, apiKey: '', model: '', customBaseUrl: '', customPersona: '' }) };
+    if (body.ai) {
+      aiConfig = {
+        ...aiConfig,
+        ...body.ai,
+        apiKey: (body.ai.apiKey && !body.ai.apiKey.includes('•'))
+          ? body.ai.apiKey.trim()
+          : (body.ai.clearApiKey ? '' : aiConfig.apiKey || '')
+      };
+      delete (aiConfig as any).clearApiKey;
+      aiConfig.isConfigured = !!(aiConfig.apiKey || aiConfig.customBaseUrl);
+    }
+
     const newSettings = {
       profile: {
         ...currentSettings.profile,
         ...(body.profile || {})
       },
       google: googleConfig,
-      smartpkl: smartpklConfig
+      smartpkl: smartpklConfig,
+      ai: aiConfig
     };
 
     saveSettings(newSettings);
@@ -94,6 +114,11 @@ export async function POST(request: Request) {
           ...newSettings.smartpkl,
           password: newSettings.smartpkl?.password ? '••••••••' : '',
           hasPassword: !!(newSettings.smartpkl?.password)
+        },
+        ai: {
+          ...newSettings.ai,
+          apiKey: newSettings.ai?.apiKey ? '••••••••••••••••' : '',
+          hasApiKey: !!(newSettings.ai?.apiKey)
         }
       }
     });

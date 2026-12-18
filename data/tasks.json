@@ -389,5 +389,22 @@
     "isSyncedToSheet": true,
     "createdAt": "2026-10-21T03:21:52.410Z",
     "updatedAt": "2026-10-21T03:21:52.410Z"
+  },
+  {
+    "id": "1796270394314",
+    "no": 24,
+    "tanggal": "2026-12-03",
+    "hari": "Kamis",
+    "waktu": "08:05",
+    "tugas": "Melakukan konfigurasi TV yang digunakan sebagai media monitoring pada bagian AAC (Customer Care) untuk memantau aktivitas operasional.",
+    "user": "Dok Didit",
+    "tempat": "Customer Service",
+    "kendala": "-",
+    "tindakan": "-",
+    "status": "Selesai",
+    "catatan": "",
+    "isSyncedToSheet": true,
+    "createdAt": "2026-12-03T03:59:54.314Z",
+    "updatedAt": "2026-12-03T03:59:54.314Z"
   }
 ]

@@ -123,6 +123,14 @@ const DEFAULT_SETTINGS: AppSettings = {
     officeLatitude: -6.2254,
     officeLongitude: 106.7977,
     isConfigured: true
+  },
+  ai: {
+    provider: 'auto',
+    apiKey: '',
+    model: '',
+    customBaseUrl: '',
+    customPersona: '',
+    isConfigured: false
   }
 };
 
@@ -196,6 +204,20 @@ export function getSettings(): AppSettings {
   const envKey = process.env.GOOGLE_PRIVATE_KEY || '';
   const envSheetId = process.env.GOOGLE_SPREADSHEET_ID || settings.google.spreadsheetId || DEFAULT_SETTINGS.google.spreadsheetId;
 
+  const envAiKey =
+    process.env.OPENAI_API_KEY ||
+    process.env.GEMINI_API_KEY ||
+    process.env.GOOGLE_API_KEY ||
+    process.env.GROQ_API_KEY ||
+    process.env.OPENROUTER_API_KEY ||
+    '';
+
+  const aiSettings = {
+    ...DEFAULT_SETTINGS.ai!,
+    ...(settings.ai || {})
+  };
+  aiSettings.isConfigured = !!(aiSettings.apiKey || envAiKey || aiSettings.customBaseUrl);
+
   return {
     profile: { ...DEFAULT_SETTINGS.profile, ...(settings.profile || {}) },
     google: {
@@ -206,7 +228,8 @@ export function getSettings(): AppSettings {
       privateKey: envKey || settings.google.privateKey,
       isConfigured: settings.google.isConfigured || !!(envEmail && envKey && envSheetId)
     },
-    smartpkl: { ...DEFAULT_SETTINGS.smartpkl, ...(settings.smartpkl || {}) }
+    smartpkl: { ...DEFAULT_SETTINGS.smartpkl, ...(settings.smartpkl || {}) },
+    ai: aiSettings
   };
 }
 

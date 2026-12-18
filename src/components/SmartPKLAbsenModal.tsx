@@ -209,6 +209,23 @@ export default function SmartPKLAbsenModal({ isOpen, onClose, onSuccess, todayAt
   const handleSubmit = useCallback(async () => {
     if (!capturedBlob) return;
 
+    const jakartaParts = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Asia/Jakarta',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(new Date());
+    const jakartaHour = Number(jakartaParts.find((part) => part.type === 'hour')?.value || 0);
+    const jakartaMinute = Number(jakartaParts.find((part) => part.type === 'minute')?.value || 0);
+    const currentTimeInMinutes = jakartaHour * 60 + jakartaMinute;
+
+    if (currentTimeInMinutes > 480) {
+      setIsSuccess(false);
+      setResultMessage('Batas clock-in pagi sudah berakhir pada pukul 08:00 WIB.');
+      setStep('done');
+      return;
+    }
+
     setStep('submitting');
 
     try {
@@ -367,6 +384,9 @@ export default function SmartPKLAbsenModal({ isOpen, onClose, onSuccess, todayAt
                     {activeRecord?.jamMasuk || '07:44'} WIB
                   </span>
                 </div>
+                <p className="text-[11px] text-emerald-300/90 text-center">
+                  Clock-in tersedia sepanjang waktu pagi, hingga batas pukul 08:00 WIB.
+                </p>
                 <div className="h-px bg-white/10" />
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-slate-400">Status Kehadiran</span>
@@ -431,6 +451,10 @@ export default function SmartPKLAbsenModal({ isOpen, onClose, onSuccess, todayAt
                   </span>
                 </span>
               </div>
+
+              <p className="text-[11px] text-emerald-300/90 text-center">
+                Clock-in tersedia sepanjang waktu pagi, hingga batas pukul 08:00 WIB.
+              </p>
 
               {/* Status selection */}
               <div>

@@ -71,6 +71,12 @@ class AlarmSoundManager {
    * sampai stopAlarm(type) dipanggil.
    */
   public playAlarm(type: 'morning' | 'afternoon'): void {
+    const dayOfWeek = new Date().getDay();
+    if (dayOfWeek === 0 || dayOfWeek === 6) {
+      this.stopAlarm(type);
+      return;
+    }
+
     // Hentikan interval lama jika ada (hindari duplikasi)
     this.stopAlarm(type);
 
@@ -79,6 +85,12 @@ class AlarmSoundManager {
 
     // Ulangi setiap 30 detik
     const intervalId = setInterval(() => {
+      const repeatDayOfWeek = new Date().getDay();
+      if (repeatDayOfWeek === 0 || repeatDayOfWeek === 6) {
+        this.stopAlarm(type);
+        return;
+      }
+
       this.playOnce(type);
       // Kirim notifikasi ulang tiap kali berbunyi
       const title = type === 'morning'

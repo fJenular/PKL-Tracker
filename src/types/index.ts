@@ -64,8 +64,27 @@ export interface AttendanceRecord {
   updatedAt?: string;
 }
 
+export type AiProvider =
+  | 'auto'
+  | 'pollinations'
+  | 'openai'
+  | 'gemini'
+  | 'groq'
+  | 'openrouter'
+  | 'custom';
+
+export interface AiSettings {
+  provider: AiProvider;
+  apiKey: string;
+  model: string;
+  customBaseUrl?: string;
+  customPersona?: string;
+  isConfigured?: boolean;
+}
+
 export interface AppSettings {
   profile: ProfileSettings;
   google: GoogleSettings;
   smartpkl: SmartPKLSettings;
+  ai?: AiSettings;
 }

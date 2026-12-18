@@ -14,9 +14,14 @@ import {
   HelpCircle,
   RefreshCw,
   Zap,
-  ShieldAlert
+  ShieldAlert,
+  Sparkles,
+  Bot,
+  Eye,
+  EyeOff
 } from 'lucide-react';
-import { AppSettings } from '@/types';
+import { AppSettings, AiProvider } from '@/types';
+import { AI_PROVIDER_CATALOG } from '@/lib/activityAi';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -24,6 +29,7 @@ interface SettingsModalProps {
   settings: AppSettings | null;
   onSaveSettings: (settings: any) => Promise<void>;
   onOpenGuide: () => void;
+  initialTab?: 'profile' | 'google' | 'smartpkl' | 'ai';
 }
 
 export default function SettingsModal({
@@ -31,9 +37,10 @@ export default function SettingsModal({
   onClose,
   settings,
   onSaveSettings,
-  onOpenGuide
+  onOpenGuide,
+  initialTab
 }: SettingsModalProps) {
-  const [activeTab, setActiveTab] = useState<'profile' | 'google' | 'smartpkl'>('google');
+  const [activeTab, setActiveTab] = useState<'profile' | 'google' | 'smartpkl' | 'ai'>(initialTab || 'google');
 
   // Profile fields
   const [namaSiswa, setNamaSiswa] = useState('');
@@ -65,6 +72,20 @@ export default function SettingsModal({
   const [officeLongitude, setOfficeLongitude] = useState('106.7977');
   const [testingSmartPKL, setTestingSmartPKL] = useState(false);
   const [smartpklTestResult, setSmartpklTestResult] = useState<{ success: boolean; message: string } | null>(null);
+
+  // AI LLM fields
+  const [aiProvider, setAiProvider] = useState<AiProvider>('auto');
+  const [aiApiKey, setAiApiKey] = useState('');
+  const [aiModel, setAiModel] = useState('');
+  const [aiCustomBaseUrl, setAiCustomBaseUrl] = useState('');
+  const [aiCustomPersona, setAiCustomPersona] = useState('');
+  const [showAiKey, setShowAiKey] = useState(false);
+  const [testingAi, setTestingAi] = useState(false);
+  const [aiTestResult, setAiTestResult] = useState<{
+    success: boolean;
+    message: string;
+    sample?: string;
+  } | null>(null);
 
   const [testingConnection, setTestingConnection] = useState(false);
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
@@ -99,10 +120,22 @@ export default function SettingsModal({
       setSmartpklPassword(sp?.password || '');
       setOfficeLatitude(String(sp?.officeLatitude ?? '-6.2254'));
       setOfficeLongitude(String(sp?.officeLongitude ?? '106.7977'));
+
+      // AI
+      const ai = settings.ai;
+      setAiProvider(ai?.provider || 'auto');
+      setAiApiKey(ai?.apiKey || '');
+      setAiModel(ai?.model || '');
+      setAiCustomBaseUrl(ai?.customBaseUrl || '');
+      setAiCustomPersona(ai?.customPersona || '');
+    }
+    if (isOpen && initialTab) {
+      setActiveTab(initialTab);
     }
     setTestResult(null);
+    setAiTestResult(null);
     setSaveStatus('');
-  }, [settings, isOpen]);
+  }, [settings, isOpen, initialTab]);
 
   if (!isOpen) return null;
 
@@ -204,6 +237,14 @@ export default function SettingsModal({
           password: smartpklPassword.includes('••••') ? undefined : smartpklPassword,
           officeLatitude: parseFloat(officeLatitude) || -6.2254,
           officeLongitude: parseFloat(officeLongitude) || 106.7977,
+        },
+        ai: {
+          provider: aiProvider,
+          apiKey: aiApiKey.includes('••••') ? undefined : aiApiKey,
+          clearApiKey: aiApiKey === '',
+          model: aiModel.trim(),
+          customBaseUrl: aiCustomBaseUrl.trim(),
+          customPersona: aiCustomPersona.trim()
         }
       });
       setSaveStatus('Pengaturan berhasil disimpan!');
@@ -273,7 +314,7 @@ export default function SettingsModal({
           <button
             type="button"
             onClick={() => setActiveTab('smartpkl')}
-            className={`flex items-center gap-2 py-3 px-4 text-xs font-semibold border-b-2 transition-colors ${
+            className={`flex items-center gap-2 py-3 px-4 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap ${
               activeTab === 'smartpkl'
                 ? 'border-indigo-600 text-indigo-700 bg-white'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -283,6 +324,21 @@ export default function SettingsModal({
             <span>SmartPKL Absensi</span>
             {(settings as any)?.smartpkl?.isConfigured && (
               <span className="w-2 h-2 rounded-full bg-indigo-500" />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('ai')}
+            className={`flex items-center gap-2 py-3 px-4 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap ${
+              activeTab === 'ai'
+                ? 'border-violet-600 text-violet-700 bg-white'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <Sparkles className="w-4 h-4" />
+            <span>AI Asisten (LLM)</span>
+            {settings?.ai?.isConfigured && (
+              <span className="w-2 h-2 rounded-full bg-violet-500" />
             )}
           </button>
         </div>
@@ -795,6 +851,227 @@ export default function SettingsModal({
                       : <AlertCircle className="w-3.5 h-3.5 text-red-600 mt-0.5 shrink-0" />
                     }
                     <span>{smartpklTestResult.message}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 4: AI Asisten (LLM) */}
+          {activeTab === 'ai' && (
+            <div className="space-y-4">
+              <div className="p-3.5 bg-gradient-to-r from-violet-50 to-indigo-50 border border-violet-200 rounded-xl flex items-start gap-2.5">
+                <Bot className="w-4 h-4 text-violet-600 mt-0.5 shrink-0" />
+                <div className="text-xs text-violet-950 space-y-1">
+                  <p className="font-bold">AI Generatif Nyata (Seperti ChatGPT / Gemini / Groq)</p>
+                  <p className="text-[11px] text-violet-800 leading-relaxed">
+                    Hubungkan API Key pilihan Anda agar asisten penyusun kata benar-benar berpikir dan merangkai kalimat baru secara dinamis dari konteks pekerjaan Anda (bukan template kaku). Anda juga dapat memakai <strong>Groq</strong> atau <strong>Google Gemini</strong> yang memiliki tier gratis.
+                  </p>
+                </div>
+              </div>
+
+              {/* Provider Selector */}
+              <div>
+                <label className="block text-xs font-bold text-slate-800 mb-2">
+                  Pilih Mesin AI (Provider)
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {AI_PROVIDER_CATALOG.map((p) => (
+                    <div
+                      key={p.id}
+                      onClick={() => {
+                        setAiProvider(p.id);
+                        if (p.defaultModel && !aiModel) {
+                          setAiModel(p.defaultModel);
+                        } else if (p.id !== aiProvider) {
+                          setAiModel(p.defaultModel);
+                        }
+                      }}
+                      className={`p-3 rounded-xl border-2 cursor-pointer transition-all ${
+                        aiProvider === p.id
+                          ? 'border-violet-600 bg-violet-50/50 text-violet-950 shadow-xs'
+                          : 'border-slate-200 hover:border-slate-300 text-slate-700'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1 mb-1">
+                        <span className="font-bold text-xs">{p.name}</span>
+                        <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${
+                          aiProvider === p.id
+                            ? 'bg-violet-600 text-white'
+                            : 'bg-slate-100 text-slate-600'
+                        }`}>
+                          {p.badge}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-600 leading-snug">{p.desc}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* API Key & Model */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    API Key {AI_PROVIDER_CATALOG.find(c => c.id === aiProvider)?.requiresKey ? '(Wajib)' : '(Opsional)'}
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showAiKey ? 'text' : 'password'}
+                      value={aiApiKey}
+                      onChange={(e) => setAiApiKey(e.target.value)}
+                      placeholder="Tempel API key (sk-..., AIza..., gsk_...)"
+                      className="w-full text-xs pl-3 pr-9 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-violet-500 focus:outline-hidden font-mono"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowAiKey(!showAiKey)}
+                      className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    >
+                      {showAiKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                  {AI_PROVIDER_CATALOG.find(c => c.id === aiProvider)?.keyHint && (
+                    <p className="text-[10px] text-slate-500 mt-1">
+                      {AI_PROVIDER_CATALOG.find(c => c.id === aiProvider)?.keyHint}
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Nama Model AI
+                  </label>
+                  <input
+                    type="text"
+                    value={aiModel}
+                    onChange={(e) => setAiModel(e.target.value)}
+                    placeholder={AI_PROVIDER_CATALOG.find(c => c.id === aiProvider)?.defaultModel || 'Otomatis sesuai provider'}
+                    className="w-full text-xs px-3 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-violet-500 focus:outline-hidden font-mono"
+                  />
+                  {(AI_PROVIDER_CATALOG.find(c => c.id === aiProvider)?.models.length || 0) > 0 && (
+                    <div className="flex flex-wrap gap-1 mt-1.5">
+                      {AI_PROVIDER_CATALOG.find(c => c.id === aiProvider)?.models.map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => setAiModel(m)}
+                          className={`text-[10px] px-1.5 py-0.5 rounded border cursor-pointer transition-colors ${
+                            aiModel === m
+                              ? 'bg-violet-600 text-white border-violet-600'
+                              : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-violet-300'
+                          }`}
+                        >
+                          {m}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Custom Base URL (shown for custom or optional) */}
+              {aiProvider === 'custom' && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Custom Base URL (OpenAI-Compatible)
+                  </label>
+                  <input
+                    type="url"
+                    value={aiCustomBaseUrl}
+                    onChange={(e) => setAiCustomBaseUrl(e.target.value)}
+                    placeholder="Contoh: http://localhost:11434/v1 atau https://api.deepseek.com/v1"
+                    className="w-full text-xs px-3 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-violet-500 focus:outline-hidden font-mono"
+                  />
+                </div>
+              )}
+
+              {/* Persona / Gaya Bahasa Default */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Instruksi Gaya Bahasa Default (Opsional)
+                </label>
+                <textarea
+                  rows={2}
+                  value={aiCustomPersona}
+                  onChange={(e) => setAiCustomPersona(e.target.value)}
+                  placeholder="Contoh: Gunakan bahasa formal IT korporat, selalu jelaskan dampak ke operasional user, dan hindari singkatan yang tidak baku."
+                  className="w-full text-xs px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-violet-500 focus:outline-hidden"
+                />
+              </div>
+
+              {/* Test AI Button */}
+              <div className="pt-1">
+                <button
+                  type="button"
+                  disabled={testingAi}
+                  onClick={async () => {
+                    setTestingAi(true);
+                    setAiTestResult(null);
+                    try {
+                      const res = await fetch('/api/ai/suggest', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          action: 'test',
+                          text: 'benerin wifi di ruang keuangan karena lemot buat bu sinta',
+                          testConfig: {
+                            provider: aiProvider,
+                            apiKey: aiApiKey,
+                            model: aiModel,
+                            customBaseUrl: aiCustomBaseUrl,
+                            customPersona: aiCustomPersona
+                          }
+                        })
+                      });
+                      const data = await res.json();
+                      if (data.success && data.suggestions) {
+                        setAiTestResult({
+                          success: true,
+                          message: `Berhasil terhubung ke ${data.providerLabel} (${data.modelUsed})!`,
+                          sample: data.suggestions.formal
+                        });
+                      } else {
+                        setAiTestResult({
+                          success: false,
+                          message: data.errorDetail || data.error || 'Gagal terhubung ke layanan AI.'
+                        });
+                      }
+                    } catch (err: unknown) {
+                      const msg = err instanceof Error ? err.message : String(err);
+                      setAiTestResult({ success: false, message: msg });
+                    } finally {
+                      setTestingAi(false);
+                    }
+                  }}
+                  className="flex items-center gap-2 px-4 py-2 text-xs font-semibold text-violet-700 bg-violet-50 hover:bg-violet-100 border border-violet-200 rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
+                >
+                  {testingAi ? (
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="w-3.5 h-3.5" />
+                  )}
+                  {testingAi ? 'Menguji Respons AI...' : 'Test Koneksi & Generate AI'}
+                </button>
+
+                {aiTestResult && (
+                  <div className={`mt-2.5 p-3 rounded-xl text-xs space-y-1.5 ${
+                    aiTestResult.success
+                      ? 'bg-emerald-50 text-emerald-900 border border-emerald-200'
+                      : 'bg-red-50 text-red-800 border border-red-200'
+                  }`}>
+                    <div className="flex items-start gap-2 font-semibold">
+                      {aiTestResult.success
+                        ? <CheckCircle2 className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" />
+                        : <AlertCircle className="w-4 h-4 text-red-600 mt-0.5 shrink-0" />
+                      }
+                      <span>{aiTestResult.message}</span>
+                    </div>
+                    {aiTestResult.sample && (
+                      <div className="bg-white/80 p-2 rounded-lg border border-emerald-200 text-[11px] text-slate-700 italic">
+                        Contoh hasil AI: &ldquo;{aiTestResult.sample}&rdquo;
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
